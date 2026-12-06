@@ -111,9 +111,9 @@ class ModalGate(nn.Module):
         return F.softmax(self.mlp(x) / self.temperature, dim=-1)
 
 
-class MLLMRec(GeneralRecommender):
+class SAOT(GeneralRecommender):
     def __init__(self, config, dataset):
-        super(MLLMRec, self).__init__(config, dataset)
+        super(SAOT, self).__init__(config, dataset)
 
         def _cfg(key, default):
             v = config[key]
