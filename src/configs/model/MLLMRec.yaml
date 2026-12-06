@@ -1,0 +1,63 @@
+#Baby
+plot_feat: True
+plot_mode: raw          # raw 或 model
+plot_method: tsne       # tsne 或 pca
+plot_path: item_rep_distribution.pdf
+plot_max_items: 0       # >0 时随机抽这么多物品，t-SNE 会快很多
+
+feat_embed_dim: [512]
+learning_rate: 0.0001
+
+n_ii_layers: 1
+n_ui_layers: 2
+
+knn_k: 10
+knn_jac: [15]
+pure: [0.7]
+drop_g: [0.6]
+
+mllm_model: ['qwen2.5vl_7b']
+
+sem_weight: [0.0001]
+info_weight: [0.01]
+
+hyper_parameters: ["feat_embed_dim", "knn_jac", "pure", "mllm_model", "sem_weight", "drop_g", "info_weight"]
+
+# # Sports
+# feat_embed_dim: [512]
+# learning_rate: 0.0001
+
+# n_ii_layers: 1
+# n_ui_layers: 2
+
+# knn_k: 10
+# knn_jac: [10]
+# pure: [0.7]
+# drop_g: [0.5]
+
+# sem_weight: [0.01]
+# info_weight: [0.001]
+
+# mllm_model: ['qwen2.5vl_7b']
+
+# hyper_parameters: ["feat_embed_dim", "knn_jac", "pure", "mllm_model", "sem_weight", "drop_g", "info_weight"]
+
+# #Clothing
+
+# feat_embed_dim: [512]
+# learning_rate: 0.0001
+
+# n_ii_layers: 1
+# n_ui_layers: 3
+
+# knn_k: 10
+# knn_jac: [15]
+# pure: [0.7]
+# drop_g: [0.5]
+
+# sem_weight: [0.01]
+# info_weight: [0.001]
+
+# mllm_model: ['qwen2.5vl_7b']
+
+# hyper_parameters: ["feat_embed_dim", "knn_jac", "pure", "mllm_model", "sem_weight", "drop_g", "info_weight"]
