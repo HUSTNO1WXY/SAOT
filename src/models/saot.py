@@ -11,91 +11,6 @@ from common.abstract_recommender import GeneralRecommender
 from utils.utils import build_knn_neighbourhood, get_dense_laplacian
 
 
-# ======================================================================
-# 特征分布可视化（沿用旧版画法：上 t-SNE 散点，下角度密度）
-# ======================================================================
-def reduce_to_2d(feat, method='tsne', random_state=42):
-    if method == 'tsne':
-        from sklearn.manifold import TSNE
-        reducer = TSNE(n_components=2, perplexity=30, init='pca',
-                       learning_rate='auto', random_state=random_state)
-    else:
-        from sklearn.decomposition import PCA
-        reducer = PCA(n_components=2)
-    emb = reducer.fit_transform(feat)
-    emb = emb - emb.mean(axis=0, keepdims=True)
-    emb = emb / (np.abs(emb).max() + 1e-8)
-    return emb
-
-
-def angle_density(points_2d, n_grid=400):
-    from scipy.stats import gaussian_kde
-    angles = np.arctan2(points_2d[:, 1], points_2d[:, 0])
-    grid = np.linspace(-np.pi, np.pi, n_grid)
-    return grid, gaussian_kde(angles)(grid)
-
-
-def plot_representation_distribution(features, titles, save_path=None, method='tsne'):
-    """
-    features: list of numpy arrays, each shape [N, D]
-    titles:   list of subplot titles
-    """
-    import matplotlib
-    matplotlib.use('Agg')                      # 服务器无显示环境也能保存
-    import matplotlib.pyplot as plt
-    plt.rcParams['font.family'] = 'DejaVu Serif'
-    plt.rcParams['axes.unicode_minus'] = False
-
-    n = len(features)
-    fig = plt.figure(figsize=(5 * n, 5.4))
-    gs = fig.add_gridspec(2, n, height_ratios=[3.2, 1.2], hspace=0.45, wspace=0.30)
-
-    colors = ['#6FA8DC', '#F4A261', '#8AB17D']   # MLLM 蓝 / Visual 橙 / Textual 绿
-    colors = [colors[i % len(colors)] for i in range(n)]
-    method_name = 't-SNE' if method == 'tsne' else method.upper()
-
-    for i, (feat, title, color) in enumerate(zip(features, titles, colors)):
-        print(f'[VIS] reducing "{title}" {feat.shape} with {method_name} ...')
-        emb2d = reduce_to_2d(feat, method=method)
-
-        # -------- Upper scatter --------
-        ax1 = fig.add_subplot(gs[0, i])
-        ax1.scatter(emb2d[:, 0], emb2d[:, 1], s=18, c=color,
-                    edgecolors='white', linewidths=0.5)
-        ax1.set_title(title, fontsize=18, pad=8)
-        ax1.set_xlabel(f'{method.upper()} dim 1', fontsize=13)
-        if i == 0:
-            ax1.set_ylabel(f'{method.upper()} dim 2', fontsize=13)
-        ax1.set_xlim(-1.2, 1.2)
-        ax1.set_ylim(-1.2, 1.2)
-        ax1.tick_params(labelsize=11)
-        ax1.text(0.97, 0.97, f'1 point = 1 item\n {method_name} projection',
-                 transform=ax1.transAxes, ha='right', va='top', fontsize=8.5, color='#444444',
-                 bbox=dict(boxstyle='round,pad=0.20', facecolor='white', edgecolor='none', alpha=0.75))
-
-        # -------- Lower density --------
-        grid, density = angle_density(emb2d)
-        ax2 = fig.add_subplot(gs[1, i])
-        ax2.plot(grid, density, lw=2.0, color=color)
-        ax2.fill_between(grid, density, color=color, alpha=0.28)
-        ax2.set_title('Angular density', fontsize=12, pad=4)
-        ax2.set_xlim(-np.pi, np.pi)
-        ax2.set_xlabel('Angle', fontsize=13)
-        if i == 0:
-            ax2.set_ylabel('Density', fontsize=13)
-        ax2.tick_params(labelsize=11)
-        ax2.set_xticks([-np.pi, -np.pi / 2, 0, np.pi / 2, np.pi])
-        ax2.set_xticklabels([r'$-\pi$', r'$-\pi/2$', '0', r'$\pi/2$', r'$\pi$'])
-
-    if save_path is not None:
-        os.makedirs(os.path.dirname(os.path.abspath(save_path)), exist_ok=True)
-        plt.savefig(save_path, bbox_inches='tight')                     # PDF 矢量图
-        png_path = os.path.splitext(save_path)[0] + '.png'
-        plt.savefig(png_path, bbox_inches='tight', dpi=200)             # 额外存一张 PNG 方便预览
-        print(f'[VIS] saved to {save_path} and {png_path}')
-    plt.close(fig)
-
-
 class ModalGate(nn.Module):
     """逐物品的模态门控：输入 K 个模态拼接，输出 K 个权重（softmax）"""
     def __init__(self, dim, n_modal, temperature=1.0):
@@ -147,14 +62,6 @@ class SAOT(GeneralRecommender):
         # 严格版的两个可选增强（默认关闭 = 与初始严格版完全一致）
         self.ot_strict_mask = bool(_cfg('ot_strict_mask', True))       # 屏蔽伪负样本
         self.ot_strict_smooth = float(_cfg('ot_strict_smooth', 0.2))    # 语义软目标权重
-
-        # ---------------- 特征可视化 ----------------
-        self.plot_feat = bool(_cfg('plot_feat', False))                 # True 时画特征分布图
-        self.plot_mode = str(_cfg('plot_mode', 'raw'))                  # 'raw' / 'model'，见 plot_feature_distribution
-        self.plot_method = str(_cfg('plot_method', 'tsne'))             # 'tsne' / 'pca'
-        self.plot_path = str(_cfg('plot_path', 'item_rep_distribution.pdf'))
-        self.plot_max_items = _cfg('plot_max_items', 0)                 # >0 时随机抽样这么多物品，加快 t-SNE
-        self._plotted = False
 
         # load dataset info
         self.interaction_matrix = dataset.inter_matrix(form='coo').astype(np.float32)
@@ -218,54 +125,6 @@ class SAOT(GeneralRecommender):
         coo = self.interaction_matrix
         ui_keys = torch.from_numpy(coo.row.astype(np.int64) * self.n_items + coo.col.astype(np.int64))
         self.ui_keys = torch.sort(ui_keys).values.to(self.device)
-
-        # raw 模式只用原始特征，不需要训练：建好模型后直接画图并退出
-        if self.plot_feat and self.plot_mode == 'raw':
-            self.plot_feature_distribution()
-            raise SystemExit('[VIS] plot_mode=raw finished, exit without training.')
-
-    # ======================================================================
-    # 可视化
-    # ======================================================================
-    @torch.no_grad()
-    def plot_feature_distribution(self, mode=None, save_path=None, method=None):
-        """
-        mode='raw'  : 三个原始特征 —— MLLM item_feat / v_feat / t_feat（不需要训练）
-        mode='model': 与旧版代码一致 —— 原始 MLLM 特征 + 视觉/文本经 MLP + II_GCN 后的表示
-                      （需要 use_mm=True，且应在训练后的权重上调用）
-        """
-        mode = mode or self.plot_mode
-        save_path = save_path or self.plot_path
-        method = method or self.plot_method
-
-        feats, titles = [self.item_feat_embedding.weight], ['MLLM features']
-        v_feat, t_feat = getattr(self, 'v_feat', None), getattr(self, 't_feat', None)
-
-        if mode == 'raw':
-            if v_feat is not None:
-                feats.append(v_feat); titles.append('Visual features')
-            if t_feat is not None:
-                feats.append(t_feat); titles.append('Textual features')
-        elif mode == 'model':
-            if 'v' in self.modal_names:
-                e_v = self.v_MLP_1(F.leaky_relu(self.v_MLP(self.v_feat)))
-                feats.append(self.II_GCN(self.ii_mat_v, e_v)); titles.append('Visual features')
-            if 't' in self.modal_names:
-                e_t = self.t_MLP_1(F.leaky_relu(self.t_MLP(self.t_feat)))
-                feats.append(self.II_GCN(self.ii_mat_t, e_t)); titles.append('Textual features')
-            if len(feats) == 1:
-                print('[VIS] WARNING: plot_mode=model needs use_mm=True; only MLLM features are plotted.')
-        else:
-            raise ValueError(f'Unknown plot_mode: {mode}')
-
-        feats = [f.detach().float().cpu().numpy() for f in feats]
-
-        max_items = int(self.plot_max_items or 0)
-        if 0 < max_items < feats[0].shape[0]:
-            idx = np.random.RandomState(42).choice(feats[0].shape[0], max_items, replace=False)
-            feats = [f[idx] for f in feats]            # 各模态抽同一批物品
-
-        plot_representation_distribution(feats, titles, save_path=save_path, method=method)
 
     # ======================================================================
     # 图构建
