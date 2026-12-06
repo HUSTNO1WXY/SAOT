@@ -15,7 +15,7 @@ os.environ['NUMEXPR_MAX_THREADS'] = '48'
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--model', default='MLLMRec', help='name of models')
+    parser.add_argument('--model', default='SAOT', help='name of models')
     parser.add_argument('--dataset', default='baby', help='name of datasets')
     parser.add_argument('--mg', default=False, help='whether to use Mirror Gradient, default is False') #action="store_true"
 
