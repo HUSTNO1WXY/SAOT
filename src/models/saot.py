@@ -6,23 +6,6 @@ from models.mllmrec import MLLMRec
 
 
 class MLLMRecPro(MLLMRec):
-    """
-    在 MLLMRec 基础上，把多模态从“辅助对齐分支”改为“直接参与打分的 side 表示”，
-    骨架借鉴目前 Amazon(Baby/Sports/Clothing) 上表现最好的几类方法的共同 trick：
-
-      [T1] 冻结的逐模态 item-item kNN 图 (FREEDOM / MENTOR)：
-           MLLM 用 ii_mat（MLLM kNN + Jaccard），视觉/文本用 ii_mat_v / ii_mat_t（父类已构建并缓存）
-      [T2] 行为引导的模态净化 (MGCN)：f_m = MLP_m(x_m) ⊙ σ(W_m · e_item_id)
-      [T3] 用户模态表示 = 归一化 R · 物品模态表示 (MGCN)；
-           MLLM 模态额外加上 MLLM 用户偏好特征（同样经用户 ID 净化）—— 我们独有的信息
-      [T4] 行为感知融合 (MGCN)：注意力求 common，各模态 specific = h_m - common，
-           specific 再由 ID 表示门控；side = (common + Σ specific) / (K+1)
-      [T5] 最终表示 = content(ID 协同) + side_weight · side，BPR 与推理都用它
-      [T6] side ↔ content 的 InfoNCE (MGCN)，权重 info_weight
-      [T7] 可选：逐模态 BPR (MENTOR 式)，modal_bpr_weight
-      [Ours] OT loss（soft / strict + MLLM 语义先验软目标）作用在最终融合表示上
-    协同分支（UI LightGCN + 度敏感边丢弃 + ii_mat 传播 + 可选 XSimGCL / uu 图）沿用父类。
-    """
 
     def __init__(self, config, dataset):
         super(MLLMRecPro, self).__init__(config, dataset)
